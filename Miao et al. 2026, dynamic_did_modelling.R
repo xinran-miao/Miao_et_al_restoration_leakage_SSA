@@ -1,6 +1,10 @@
 # ==============================================================================
 # Dynamic difference-in-differences analysis of restoration leakage
 # ==============================================================================
+#
+# This streamlined script estimates event-time effects of three restoration
+# interventions on cumulative forest loss within the restoration polygon and
+# in surrounding 5-km and 10-km landscapes. 
 
 library(did)
 library(tidyverse)
@@ -107,8 +111,7 @@ did_panel <- combined_data_v1
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("RestoredPoly"),
-    Rst_Typ_matched == "Assisted Natural Regeneration" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Assisted Natural Regeneration")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -146,8 +149,7 @@ csa.did.within.never <- data.frame(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("1km", "2.5km", "5km"),
-    Rst_Typ_matched == "Assisted Natural Regeneration" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Assisted Natural Regeneration")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -185,8 +187,7 @@ csa.did.5km.never <- data.frame(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("1km", "2.5km", "5km","10km"),
-    Rst_Typ_matched == "Assisted Natural Regeneration" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Assisted Natural Regeneration")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -369,8 +370,7 @@ did.sum.ANR.both <- rbind(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("RestoredPoly"),
-    Rst_Typ_matched == "Active Restoration" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Active Restoration")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -408,8 +408,7 @@ csa.did.within.never <- data.frame(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("1km", "2.5km", "5km"),
-    Rst_Typ_matched == "Active Restoration" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Active Restoration")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -447,8 +446,7 @@ csa.did.5km.never <- data.frame(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("1km", "2.5km", "5km","10km"),
-    Rst_Typ_matched == "Active Restoration" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Active Restoration")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -627,8 +625,7 @@ did.sum.active.both <- rbind(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("RestoredPoly"),
-    Rst_Typ_matched == "Agroforestry" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Agroforestry")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -666,8 +663,7 @@ csa.did.within.never <- data.frame(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("1km", "2.5km", "5km"),
-    Rst_Typ_matched == "Agroforestry" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Agroforestry")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -705,8 +701,7 @@ csa.did.5km.never <- data.frame(
 did_subset_never <- did_panel %>%
   filter(
     Belt_Label %in% c("1km", "2.5km", "5km","10km"),
-    Rst_Typ_matched == "Agroforestry" | first.loss.year == 0
-  )
+    Rst_Typ_matched == "Agroforestry")
 
 dynamic_did <- att_gt(
   data = did_subset_never,
@@ -884,216 +879,3 @@ did.sum.alltypes <- rbind(
 
 write.csv(did_results,"Code_2/Method_for_1st_chapter/Fig2_results/did.sum.both.method_Fig2_v2.csv")
 
-
-# ==============================================================================
-# 5. Figure
-# ==============================================================================
-
-library(grid)
-
-did_results <- did.sum.alltypes
-
-# Number of years displayed before and after restoration.
-pre.yrs <- -5
-post.yrs <- 10
-
-did_results <- did_results %>%
-  filter(
-    year.since >= pre.yrs,
-    year.since <= post.yrs
-  )
-did_results <- did_results %>%
-  mutate(
-    Rst_tye = recode(
-      Rst_tye,
-      "Assisted Natural Regeneration" = "Natural Regeneration"
-    ),
-    Rst_tye = factor(
-      Rst_tye,
-      levels = c("Natural Regeneration", "Active Restoration", "Agroforestry")
-    )
-  )
-
-did_results$buffer.size <- factor(
-  did_results$buffer.size,
-  levels = c("within", "5km", "10km")
-)
-
-did_results$buffer.size <- fct_recode(
-  did_results$buffer.size,
-  "within" = "within",
-  "5km buffer"     = "5km",
-  "10km buffer"    = "10km"
-)
-
-did_plot <- did_results %>%
-  mutate(
-    lci_capped = pmax(lci, -20),
-    uci_capped = pmin(uci, 15)
-  )
-
-did_plot <- did_plot %>%
-  mutate(method = case_when(
-    method == "Callaway yettotreated" ~ "yet-to-be-treated",
-    method == "Callaway & Sant'Anna 2021" ~ "never-treated",
-    TRUE ~ method
-  ))
-
-shape_palette <- c(
-  "yet-to-be-treated" = 16,
-  "never-treated" = 17
-)
-did_plot <- did_plot %>%
-  mutate(
-    sig_col = case_when(
-      lci > 0 ~ "neg",
-      uci < 0 ~ "pos",
-      TRUE ~ "ns"
-    )
-  )
-
-position_methods <- position_jitterdodge(
-  dodge.width = 0.55,
-  jitter.width = 0.15,
-  jitter.height = 0
-)
-
-figure_2 <- ggplot(
-  did_plot,
-  aes(
-    x = year.since,
-    y = estimate
-  )
-) +
-  geom_rect(
-    data = data.frame(
-      xmin = -Inf,
-      xmax = -1,
-      ymin = -Inf,
-      ymax = Inf
-    ),
-    aes(
-      xmin = xmin,
-      xmax = xmax,
-      ymin = ymin,
-      ymax = ymax
-    ),
-    fill = "grey95",
-    inherit.aes = FALSE
-  ) +
-  geom_point(
-    aes(
-      shape = method,
-      colour = ifelse(year.since < 0, "pre", sig_col),
-      group = method
-    ),
-    position = position_methods,
-    size = 1.6
-  ) +
-  geom_errorbar(
-    aes(
-      ymin = lci_capped,
-      ymax = uci_capped,
-      colour = ifelse(year.since < 0, "pre", sig_col),
-      group = method
-    ),
-    width = 0,
-    size = 0.5,
-    position = position_methods
-  ) +
-  scale_color_manual(
-    values = c(
-      "pre" = "grey30",
-      "pos" = "dodgerblue3",
-      "neg" = "#CD3333",
-      "ns" = "grey60"
-    ),
-    breaks = c("pos", "ns", "neg"),
-    labels = c(
-      "pos" = "Positive leakage",
-      "ns" = "Not significant",
-      "neg" = "Negative leakage"
-    ),
-    name = ""
-  ) +
-  scale_shape_manual(values = shape_palette, name = "") +
-  geom_vline(
-    xintercept = -1,
-    color = "grey60",
-    linetype = "dotted",
-    linewidth = 0.8
-  ) +
-  geom_hline(
-    yintercept = 0,
-    linetype = "dashed"
-  ) +
-  xlab("Years since restoration") +
-  ylab("") +
-  facet_grid(
-    Rst_tye ~ buffer.size,
-    scales = "free_y",
-    space = "fixed",
-    labeller = label_wrap_gen(width = 12)
-  ) +
-  guides(
-    colour = guide_legend(
-      override.aes = list(
-        shape = 16,
-        linetype = 0
-      ),
-      title = ""
-    ),
-    shape = guide_legend(title = "")
-  ) +
-  theme_minimal(base_size = 8) +
-  theme(
-    axis.title = element_text(size = 15),
-    axis.text = element_text(size = 11),
-    axis.ticks = element_line(
-      color = "grey80",
-      size = 0.4
-    ),
-    axis.ticks.length = unit(3, "pt"),
-    strip.text = element_text(
-      size = 13,
-      face = "bold",
-      margin = margin(
-        t = 4,
-        b = 4,
-        l = 5
-      )
-    ),
-    strip.placement = "outside",
-    panel.border = element_rect(
-      color = "grey80",
-      fill = NA,
-      linetype = "solid",
-      linewidth = 0.6
-    ),
-    panel.background = element_blank(),
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank(),
-    panel.spacing = unit(0.5, "lines"),
-    legend.position = "bottom",
-    plot.title = element_text(
-      size = 14,
-      hjust = 0.5
-    ),
-    legend.text = element_text(size = 9)
-  ) +
-  scale_x_continuous(
-    expand = expansion(mult = c(0.02, 0.06))
-  )
-
-figure_2
-
-
-ggsave(
-  filename = "Fig2_results/Fig2_SSA.pdf",
-  plot = figure_2,
-  width = 9,
-  height = 6,
-  units = "in",
-  device = grDevices::cairo_pdf,
-  bg = "white"
-)
